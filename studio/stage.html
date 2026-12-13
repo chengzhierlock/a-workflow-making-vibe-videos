@@ -1,0 +1,232 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>竖屏分镜预览</title>
+<style>
+*{margin:0}body{background:#070b14;height:100vh;display:grid;place-items:center}
+canvas{display:block;height:min(100vh,177.777778vw);width:min(100vw,56.25vh)}
+</style>
+<canvas width="1080" height="1920"></canvas>
+<script>
+const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d")
+const face='"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif'
+const cream='#fcf6e8',ink='#0a1822',mint='#6cf6cd',orange='#ffa05d',blue='#56bcff'
+let account,shot,media,errors=[],accent=mint
+const ease=t=>1-(1-Math.max(0,Math.min(1,t)))**3
+const lerp=(a,b,t)=>a+(b-a)*t
+function round(x,y,w,h,r,c){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=c;ctx.fill()
+}
+function line(x,y,X,Y,c,w=2){
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()
+}
+function dot(x,y,r,c){
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=c;ctx.fill()
+}
+function font(size,bold=true,mono=false){
+  ctx.font=(bold?'bold ':'')+size+'px '+(mono?'Consolas,monospace':face)
+}
+function text(s,x,y,size,color=cream,align='center',width=794,min=30,mono=false){
+  s=String(s)
+  font(size,true,mono)
+  while(ctx.measureText(s).width>width&&size>min)font(--size,true,mono)
+  if(ctx.measureText(s).width>width+1)errors.push('文字过长 '+s)
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(s,x,y)
+}
+function wrap(t,w,size){
+  font(size)
+  if(ctx.measureText(t).width<=w)return [t]
+  const a=t.match(/[A-Za-z0-9]+(?:[.+-][A-Za-z0-9]+)*(?:%|美元|元|倍|秒)?|./gu)||[]
+  let best=Infinity,result=[t]
+  for(let k=1;k<a.length;k++){
+    const l=a.slice(0,k).join(''),r=a.slice(k).join('')
+    const left=ctx.measureText(l).width,right=ctx.measureText(r).width
+    const p=Math.max(left,right)+(/^[，。？！、；的了]/.test(r)?500:0)-(/[，。！？]$/.test(l)?105:0)
+    if(p<best){result=[l,r];best=p}
+  }
+  return result
+}
+function lines(s,y,size,w=816,color=cream,min=48){
+  const parts=wrap(s,w,size)
+  parts.forEach((l,i)=>text(l,485,y+(i-(parts.length-1)/2)*size*1.23,size,color,'center',w,min))
+}
+function background(t){
+  const g=ctx.createRadialGradient(454,790,30,525,800,1140)
+  g.addColorStop(0,'#153c48');g.addColorStop(.59,'#0b222d');g.addColorStop(1,'#06101b')
+  ctx.fillStyle=g;ctx.fillRect(0,0,1080,1920)
+  for(let x=28;x<1080;x+=54)for(let y=24;y<1920;y+=54)
+    dot(x,y,1.45,'#96d7d52d')
+  if(media){
+    const w=media.videoWidth||media.naturalWidth,h=media.videoHeight||media.naturalHeight
+    const scale=Math.max(1080/w,1920/h)*(shot.kind==='photo'?1+t*.07:1)
+    ctx.drawImage(media,(1080-w*scale)*shot.focus[0]/100,(1920-h*scale)*shot.focus[1]/100,w*scale,h*scale)
+    const shade=ctx.createLinearGradient(0,0,0,1920)
+    for(const [i,c] of [[0,'#04121cf5'],[.25,'#06111c78'],[.44,'#06111c08'],[.6,'#06111c22'],[.72,'#06111ce6'],[1,'#06111cf9']])shade.addColorStop(i,c)
+    ctx.fillStyle=shade;ctx.fillRect(0,0,1080,1920)
+  }
+}
+function flower(t,fast,cover){
+  const [name,before,after]=shot.values
+  const on=t>.38
+  const spin=fast?(Math.min(.38,t)/8+Math.max(0,t-.38)/2)*shot.duration/1000*2*Math.PI:0
+  ctx.save();ctx.translate(480,785);ctx.rotate(spin)
+  for(let i=0;i<10;i++){
+    ctx.save();ctx.rotate(i*Math.PI/5)
+    const petal=ctx.createLinearGradient(0,-270,0,-48)
+    const highlight=i===1
+    petal.addColorStop(0,highlight?(fast?blue:on?after:before):'#ffda94')
+    petal.addColorStop(1,highlight?(fast||on?'#1c65bc':'#d84822'):'#ec8947')
+    ctx.beginPath();ctx.moveTo(0,-13);ctx.bezierCurveTo(-32,-38,-133,-285,0,-277)
+    ctx.bezierCurveTo(133,-285,34,-43,0,-13);ctx.fillStyle=petal;ctx.fill()
+    for(let k=-2;k<3;k++)line(k*3,-76,k*15,-226+8*Math.abs(k),'#fff4c23f',2)
+    ctx.restore()
+  }
+  dot(0,0,72,ink);dot(0,0,63,'#f8c35c')
+  for(let i=0;i<75;i++)dot(Math.cos(i*2.4)*6.4*Math.sqrt(i),Math.sin(i*2.4)*6.4*Math.sqrt(i),3.4,'#703925')
+  ctx.restore()
+  if(!fast&&!cover){
+    line(645,595,726,523,cream,3);line(726,523,862,523,cream,3)
+    dot(645,595,9,cream);text('01',850,485,35,cream,'right',90,28,true)
+  }
+  if(!cover){
+    round(200,1107,570,103,28,'#04111c')
+    text(name+' = "'+(on?after:before)+'"',485,1158,54,on?blue:orange,'center',530,32,true)
+  }
+}
+function wave(t,kind){
+  const many=kind==='waves'
+  const rows=many?[637,860,1083]:[823]
+  rows.forEach((y,j)=>{
+    line(95,y,880,y,'#d7fcfb54')
+    ctx.beginPath()
+    for(let i=0;i<=780;i+=2){
+      const theta=(i/780*3-t)*Math.PI*2
+      const a=Math.sin(theta),b=.55*Math.sin(3*theta)
+      const height=many?57*[a,b,a+b][j]:135*(a+b+.27*Math.sin(7*theta))*Math.sin(i/780*Math.PI)
+      ctx.lineTo(i+95,y-height)
+    }
+    ctx.strokeStyle=[accent,orange,cream][j];ctx.lineWidth=8;ctx.stroke()
+    if(many)text(shot.values[j],110,y-99,37,cream,'left')
+  })
+  if(kind==='window'){
+    const x=105+Math.floor(t*6)*94
+    round(x,585,190,470,12,'#61ddff38');round(x+94,585,190,470,12,'#ffaf693f')
+    line(x,570,x,1070,blue,4);line(x+284,570,x+284,1070,orange,4)
+  }
+  if(!many){
+    const x=96+t*779;line(x,603,x,1040,cream,2);dot(x,823,11,cream)
+    text(shot.values.join('   /   '),485,1150,45,cream)
+  }
+}
+function art(t){
+  const {kind,values:v}=shot
+  switch(kind){
+    case 'photo':case 'video':break
+    case 'flower':case 'speed':flower(t,kind==='speed',false);break
+    case 'waves':case 'wave':case 'window':wave(t,kind);break
+    case 'code':
+      round(87,560,791,542,44,'#06141d')
+      for(let i=0;i<3;i++)dot(145+i*36,623,10,[orange,cream,accent][i])
+      v.forEach((s,i)=>{
+        if(shot.before && i===1 && t<.38)s=shot.before
+        text('0'+(i+1),130,741+i*100,35,'#759ca8','left',60,30,true)
+        text(s,214,741+i*100,57,i===Math.min(v.length-1,Math.floor(t*v.length))?orange:cream,'left',625,34,true)
+      });break
+    case 'layers':
+      v.forEach((s,i)=>{
+        const active=Math.min(v.length-1,Math.floor(t*v.length))===i,y=500+i*166
+        const x=116+50*(1-ease(t*6-i*.6))
+        round(x,y,731,139,25,active?accent:'#173c49')
+        const c=active?ink:cream
+        text('0'+(i+1),x+44,y+68,42,c,'left',88,28,true)
+        text(s,x+170,y+68,63,c,'left',424)
+        for(let n=0;n<10;n++){
+          const h=12+Math.abs(Math.sin(n*.9+t*8))*44
+          round(x+551+n*13,y+70-h/2,7,h,3,c)
+        }
+      });break
+    case 'count':
+      text(Math.round(Number(v[0])*ease(t*2)).toLocaleString('en-US'),485,690,260,accent)
+      text(v[1],485,876,60)
+      line(235,960,735,960,cream,2)
+      text(v[2],485,1065,73,orange);break
+    case 'bars':{
+      const max=Math.max(1,...v.map(b=>b.value))
+      v.forEach(({label,value},i)=>{
+        const y=842+(i-(v.length-1)/2)*148
+        text(label,108,y-46,42,cream,'left',490);text(value,851,y-46,47,accent,'right',230)
+        round(105,y,742,32,16,'#26424a');round(105,y,742*value/max*ease(t*2),32,16,i?accent:orange)
+      });break
+    }
+    default:
+      if(!v.length)lines(shot.title,820,112,800,accent,46)
+      else v.forEach((s,i)=>lines(s,815+(i-(v.length-1)/2)*224, i===1?68:99,796,
+        i===Math.min(v.length-1,Math.floor(t*v.length))?accent:cream,39))
+  }
+}
+function header(){
+  round(85,160,36,36,10,accent)
+  dot(103,178,8,ink)
+  text(account,142,180,35,cream,'left',430)
+  text(shot.note||(['photo','video'].includes(shot.kind)?'':'原理示意'),883,180,30,'#cfdfde','right',285,26)
+}
+function ui(){
+  round(915,0,165,1920,0,'#ffffff19')
+  ;['头像','赞','评','藏','转'].forEach((s,i)=>{
+    dot(994,758+i*158,49,'#ffffff42');text(s,994,758+i*158,29,cream)
+  })
+  round(0,1516,1080,404,0,'#050915bf')
+  text('@'+account,64,1610,42,cream,'left')
+  text('作品简介  #话题     ·     AI 内容声明',64,1708,34,cream,'left')
+  line(40,1822,1040,1822,'#ffffff61',4)
+}
+window.loadShot=async function(data){
+  shot=data.shot;account=data.account;media=null;errors=[]
+  accent=({amber:'#ffd476',sunset:'#ffa66f',rose:'#ffadc1',violet:'#b7abff',steel:'#97dbff'})[shot.theme]||mint
+  if(shot.src){
+    media=document.createElement(shot.video?'video':'img')
+    media.muted=true
+    const ready=new Promise((ok,no)=>{
+      media[shot.video?'onloadeddata':'onload']=ok;media.onerror=()=>no(Error('素材无法解码 '+shot.src))
+    })
+    media.src=shot.src;await ready
+    if(shot.video&&media.duration+.04<shot.offset+shot.duration/1000)throw Error('实录片段时长不足')
+  }
+  await document.fonts.ready
+}
+window.draw=async function(ms,overlay=false,cover=''){
+  const t=Math.min(1,ms/shot.duration)
+  if(shot.video){
+    const at=Math.min(shot.offset+ms/1000,media.duration-.001)
+    if(Math.abs(media.currentTime-at)>.0001){
+      await new Promise((ok,no)=>{media.onseeked=ok;media.onerror=no;media.currentTime=at})
+    }
+  }
+  background(t);header()
+  if(cover){
+    if(shot.kind==='flower'){
+      ctx.save();ctx.translate(0,-96);flower(.74,false,true);ctx.restore()
+      for(let i=0;i<57;i++){
+        const h=12+Math.sin(i/56*Math.PI)*110*Math.abs(Math.cos(i*.68))
+        round(106+i*13.5,1080-h/2,7,h,3,accent)
+      }
+    }else art(.72)
+    round(58,1190,892,313,43,'#06131df5')
+    lines(cover,1347,99,799,cream,56)
+    text(shot.coverLabel||shot.label||account,485,335,59,accent)
+  }else{
+    if(shot.kind!=='type'||shot.values.length)lines(shot.title,shot.label?315:350,77)
+    if(shot.label)text(shot.label,485,465,35,accent,'center',755,29)
+    art(t)
+    const cue=shot.cues.find(c=>ms>=c.start && ms<c.end)
+    if(cue){
+      const dy=15*(1-ease((ms-cue.start)/145))
+      const p=wrap(cue.text,798,70)
+      const h=p.length*90+46
+      round(57,1365-h/2+dy,856,h,29,'#04101cf0')
+      p.forEach((s,i)=>text(s,485,1365+(i-(p.length-1)/2)*90+dy,70,cream,'center',795,54))
+    }
+    if(overlay)ui()
+  }
+  return [...new Set(errors)]
+}
+</script>

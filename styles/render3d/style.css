@@ -143,7 +143,7 @@ html,body{
 .kin:nth-child(5){font-size:106px !important;color:#fff !important}
 .kin:nth-child(6){font-size:68px !important;color:#9fe4ff !important}
 .kin:nth-child(7){font-size:84px !important;color:#fff !important}
-.kin.sm{font-size:58px !important;opacity:1 !important;color:#8fb4d8 !important;font-weight:700 !important}
+.kin.sm{font-size:58px !important;opacity:1 !important;color:#dcefff !important;font-weight:700 !important}
 /* 长句块数多时整体收紧（flat/line/huazi 经验） */
 .caption:has(.kin:nth-child(6)) .kin{font-size:74px !important;-webkit-text-stroke-width:1.5px !important}
 .caption:has(.kin:nth-child(6)) .kin:nth-child(2),
@@ -160,12 +160,12 @@ html,body{
 }
 /* 高亮块：金属冰蓝→紫渐变 + 深色描边 + 球面高光 */
 .kin.hl{
-  background:linear-gradient(165deg,#ffffff 0%,#9fe4ff 38%,#5ad1ff 70%,#9d7bff 100%) !important;
-  -webkit-background-clip:text !important;background-clip:text !important;
-  -webkit-text-fill-color:transparent !important;
-  color:transparent !important;
-  -webkit-text-stroke:4px #0a1c3c !important;
-  text-shadow:0 5px 0 #0a1c3c,0 9px 0 #123a63,0 14px 26px rgba(0,0,0,.6),0 0 30px rgba(90,209,255,.45) !important;
+  /* 用不透明亮色，避免 background-clip 渐变在部分块上失效变成透明空心字 */
+  color:#eaf8ff !important;
+  -webkit-text-fill-color:#eaf8ff !important;
+  background:none !important;
+  -webkit-text-stroke:2px rgba(120,200,255,.5) !important;
+  text-shadow:0 -2px 0 rgba(255,255,255,.9),0 3px 0 #2c6ea8,0 6px 0 #1c4a80,0 13px 18px rgba(0,0,0,.55),0 0 34px rgba(90,209,255,.55) !important;
   padding:0 8px !important;
 }
 

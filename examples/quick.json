@@ -1,0 +1,289 @@
+{
+  "title": "一份文件，怎么装下画面和声音？",
+  "series": "AI新鲜事",
+  "tag": "技术拆解",
+  "version": 2,
+  "rate": "+15%",
+  "lead": 0.08,
+  "gap": 0.08,
+  "inner_gap": 0.06,
+  "voice": "zh-CN-YunxiNeural",
+  "hook": "局部改色演示",
+  "audience": "需要频繁改稿的视频创作者",
+  "takeaway": "交付动画时，多问一句，能否提供可编辑的源文件。",
+  "rights": "本片图形、波形与示意数值均为程序自绘，未搬用第三方音视频。配音为合成语音，发布者另核发布场景授权。",
+  "sources": [
+    {
+      "id": "qwen",
+      "title": "通义团队 Qwen-SVG 中文说明",
+      "date": "2026-12-13",
+      "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+      "claim": "四种代码的分工、JavaScript 解码，以及 107 行代码重建 73,168 个采样点的单个例子。",
+      "type": "官方"
+    },
+    {
+      "id": "demo",
+      "title": "本片自绘演示",
+      "type": "示意",
+      "claim": "花瓣、转速、波形及简化代码均为原理示意，不代表模型实测。"
+    }
+  ],
+  "publish": {
+    "title": "改一片花瓣，整段动画都要重做吗？",
+    "covers": [
+      "一张图也能有声音？",
+      "只改一片花瓣"
+    ],
+    "description": "从一朵可以改色的花，拆解 Qwen-SVG 的思路。花与声音波形为原理示意，数据来自通义团队公开样例。",
+    "tags": [
+      "AI科普",
+      "QwenSVG",
+      "动画制作"
+    ],
+    "comment": "改片时，你最希望单独调整哪个部分？"
+  },
+  "shots": [
+    {
+      "kind": "flower",
+      "title": "只改一片花瓣",
+      "narration": [
+        "把这片花瓣从橙色换成蓝色，其他地方一笔都不动。"
+      ],
+      "label": "改颜色",
+      "values": [
+        "fill",
+        "#ff8045",
+        "#48baff"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ],
+      "coverLabel": "Qwen-SVG"
+    },
+    {
+      "kind": "code",
+      "title": "动手改这一行",
+      "narration": [
+        "看这里。改掉一个色值，花瓣马上变蓝。"
+      ],
+      "label": "颜色参数",
+      "values": [
+        "<path",
+        "  fill=\"#48baff\"",
+        "/>"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ],
+      "before": "  fill=\"#ff8045\""
+    },
+    {
+      "kind": "layers",
+      "title": "一份会动的文件",
+      "narration": [
+        "这是矢量图的老本领。通义的新实验，又把声音也写进了同一份文件。"
+      ],
+      "label": "Qwen-SVG",
+      "values": [
+        "图形",
+        "动作",
+        "字幕",
+        "声音"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "wave",
+      "title": "声音怎么写",
+      "narration": [
+        "声音看不见，怎么写？先把一段声音画成波形。"
+      ],
+      "label": "声音示意",
+      "values": [
+        "时间",
+        "振幅"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "window",
+      "title": "把声音切成小段",
+      "narration": [
+        "再像切面包一样，把它切成一小段一小段。"
+      ],
+      "label": "分段",
+      "values": [
+        "取一小段",
+        "相邻重叠"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "waves",
+      "title": "拆成不同的波",
+      "narration": [
+        "每一小段，都能用一组快慢不同的波来描述。"
+      ],
+      "label": "分解",
+      "values": [
+        "低频",
+        "高频",
+        "合成"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "code",
+      "title": "留下关键数字",
+      "narration": [
+        "每种波占多少，记成一串数字，写进文件。"
+      ],
+      "label": "系数示意",
+      "values": [
+        "<cosine",
+        "  bins=\"3  1  −2\"",
+        "/>"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "wave",
+      "title": "把数字还原成声音",
+      "narration": [
+        "播放的时候，再由解码程序把这些数字还原成声音。"
+      ],
+      "label": "解码",
+      "values": [
+        "数字",
+        "波形"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "count",
+      "title": "一个公开样例",
+      "narration": [
+        "通义给的其中一个例子，用一百零七行代码，重建了七万多个音频采样点。"
+      ],
+      "label": "样例数据",
+      "values": [
+        "107",
+        "行代码",
+        "73,168 个采样点"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ],
+      "note": "来源  通义团队"
+    },
+    {
+      "kind": "type",
+      "title": "别把样例当结论",
+      "narration": [
+        "注意，这只是一段样例。光看代码行数，算不出文件有多大。"
+      ],
+      "label": "如何比较",
+      "values": [
+        "行数",
+        "≠",
+        "文件大小"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ],
+      "note": "创作观察"
+    },
+    {
+      "kind": "layers",
+      "title": "创作者用得上吗",
+      "narration": [
+        "对做视频的人来说，我最看重的是能把不同部分分开改。"
+      ],
+      "label": "创作",
+      "values": [
+        "图形",
+        "动作",
+        "字幕",
+        "声音"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "flower",
+      "title": "同一朵花，两种改法",
+      "narration": [
+        "比如这朵花。改颜色，运动轨迹不变。"
+      ],
+      "label": "局部改色",
+      "values": [
+        "fill",
+        "#ff8045",
+        "#48baff"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "speed",
+      "title": "连速度也能改",
+      "narration": [
+        "改旋转速度，花瓣的颜色照旧。"
+      ],
+      "label": "调整速度",
+      "values": [
+        "dur",
+        "8s",
+        "2s"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ]
+    },
+    {
+      "kind": "type",
+      "title": "交付时多问一句",
+      "narration": [
+        "下次拿到一段生成动画，你会先问，能导出视频吗，还是能给我源文件吗？"
+      ],
+      "label": "你的选择",
+      "values": [
+        "成片",
+        "还是",
+        "源文件？"
+      ],
+      "sources": [
+        "qwen",
+        "demo"
+      ],
+      "note": "创作观察"
+    }
+  ]
+}

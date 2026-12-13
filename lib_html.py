@@ -68,7 +68,7 @@ html,body{height:100%;background:#05070f;overflow:hidden;font-family:"Microsoft 
 .caption{position:absolute;left:7%;right:7%;top:34%;bottom:14%;z-index:5;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 18px;align-content:center;pointer-events:none}
 .kin{opacity:0;line-height:1.14;font-weight:900;letter-spacing:2px;text-align:center;color:#fff;text-shadow:0 4px 28px rgba(0,0,0,.9),0 0 50px rgba(0,0,0,.7);transform:translateY(30px) scale(.9);transition:none}
 .kin.on{animation:kinPop .42s cubic-bezier(.16,1.1,.3,1) forwards}
-.kin.hl{background:linear-gradient(100deg,var(--cyan),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 4px 30px rgba(0,0,0,.55)}
+.kin.hl{color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.9),0 0 36px var(--cyan),0 0 12px var(--cyan)}
 .kin.sm{opacity:.9;font-weight:700;letter-spacing:1px;color:#e8f1ff}
 @keyframes kinPop{0%{opacity:0;transform:translateY(34px) scale(.82)}60%{opacity:1;transform:translateY(-4px) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}
 .ft{position:absolute;left:6%;right:6%;bottom:4%;z-index:4}
@@ -141,7 +141,7 @@ RENDER_JS = r"""
     if (!cur){ capBox.innerHTML=''; }
     else {
       var chunks=splitKin(cur.text);
-      if (chunks.length>7) chunks=chunks.slice(0,6).concat([chunks.slice(6).join('')]);
+      if (chunks.length>10) chunks=chunks.slice(0,9).concat([chunks.slice(9).join('')]);
       var hi=-1, longest=0;
       chunks.forEach(function(c,k){ if(/[0-9A-Za-z]/.test(c)&&hi<0)hi=k; if(c.length>chunks[longest].length)longest=k; });
       if(hi<0)hi=longest;
@@ -161,6 +161,7 @@ RENDER_JS = r"""
           a.pause();
           var el=a.effect&&a.effect.target;
           var ct=localMs;
+          // 字幕块：确定性抓帧时跟随本句时钟，和普通预览使用同一动画时间
           if (el&&el.classList&&el.classList.contains('kin')) ct=Math.max(0,localMs-curSentStart);
           a.currentTime=ct;
         }catch(e){}
@@ -211,7 +212,7 @@ const THEMES = {
   steel:  {c:'#7dd3fc', p:'#a5b4fc', b:'#60a5fa', bg0:'#0a1622', bg1:'#1a2c44'}
 };
 const account = DATA.account || '我的频道';
-const tagText = DATA.tag || '自动放映';
+const tagText = DATA.tag || '热点速览';
 const box=document.getElementById('slides'),bar=document.getElementById('bar'),cnt=document.getElementById('cnt'),capBox=document.getElementById('caption'),vfxBox=document.getElementById('vfx'),photoBox=document.getElementById('photo'),scr=document.querySelector('.screen');
 let idx=0,timer=null,capTimers=[],paused=false,remain=0,startAt=0,cleanupVfx=null,vfxStartAt=0;
 function fmt(t){return String(t).replace(/<>(.*?)<\/>/g,'<em>$1</em>');}
@@ -248,7 +249,8 @@ function clearCaps(){capTimers.forEach(clearTimeout);capTimers=[];capBox.innerHT
    关键：连续英文/数字/型号（Lean、AI、GPT-4、H800 等）视为不可分割 token，
    只在 token 边界切块，避免同一个词被切断后前后两块颜色/字号不一致。 */
 function splitKin(text){
-  const byPunc=String(text).split(/[，。！？、；：,.!?;:—～\s]+/).map(s=>s.trim()).filter(s=>s.length>0);
+  /* 注意：不要把英文句点 . 放进分隔符，否则会把 GPT-6.3 / Fable 5.2 这类小数型号切成两半 */
+  const byPunc=String(text).split(/[，。！？、；：,!?;:—～\s]+/).map(s=>s.trim()).filter(s=>s.length>0);
   const out=[];
   byPunc.forEach(seg=>{
     if(seg.length<=7){
@@ -257,14 +259,29 @@ function splitKin(text){
     }
     // 字母数字串（含连字符/小数点的型号）整体为一个 token，中文每字一个 token
     const toks = seg.match(/[A-Za-z0-9]+(?:[-.][A-Za-z0-9]+)*|[^A-Za-z0-9]/g) || [];
+    // 量词/后缀字不能作为块的起始字：号/舱/场/员/个/的/了… 遇到时并入前块，避免"神舟二十三|号返回舱""看懂一|个热点"
+    const NO_LEAD = /^[号舱场员的了个分秒时年月日颗位名次天点架枚艘辆届代款项路层倍成功专家校飞行任务团队机车船艇箭弹台站园区市省国家中心系统设备平台网络数据部裁剪总理经监知师徒机构联盟协会委员特芒格撒韦马哈曼拉到业有在是都就和与被把从对为以可会要这那其上中后前里沿再又更最很多布些刻意议模类样种而划计产六毫额源力度化性量件统放事人两三四五七八九十百千万零网球帧几第进谐频带幅噪限密]/;
+    /* 中文数字开头（六十四分/四十九点九八美元等）另起一块，避免数字被黏到前面的字上形成超长块再折行 */
+    const DIGIT_LEAD = /^[零一二三四五六七八九十百千万两]/;
     let cur='';
     toks.forEach(tk=>{
       if(!cur){ cur=tk; return; }
+      if(DIGIT_LEAD.test(tk) && cur.length>=5 && !DIGIT_LEAD.test(cur)){ out.push(cur); cur=tk; return; }
       // 已达目标长度(>=5)就从 token 边界切开；否则仅当超过上限 7 才切
-      if(cur.length>=5 || cur.length+tk.length>7){ out.push(cur); cur=tk; }
+      if(cur.length>=5 || cur.length+tk.length>7){
+        if(NO_LEAD.test(tk) && cur.length<11){ cur+=tk; return; }
+        out.push(cur); cur=tk;
+      }
       else cur+=tk;
     });
-    if(cur) out.push(cur);
+    if(cur){
+      // 末尾孤立的 1~2 字块并入前块，避免"成功|着陆""频带|里"这种零碎收尾
+      // 单字最丑，给到 14 字上限无条件并入；两字块限 12
+      const tailLimit = cur.length<=1 ? 14 : 12;
+      if(out.length && cur.length<=2 && out[out.length-1].length+cur.length<=tailLimit){
+        out[out.length-1]+=cur;
+      } else out.push(cur);
+    }
   });
   return out;
 }
@@ -343,8 +360,7 @@ window.addEventListener('load',()=>{
   const dots=document.createElement('div');
   for(let i=0;i<14;i++){const d=document.createElement('i');d.className='dot';d.style.left=(6+Math.random()*88)+'%';d.style.top=(8+Math.random()*80)+'%';d.style.animation='rise 3s '+(Math.random()*2)+'s infinite alternate';dots.appendChild(d);}
   document.querySelector('.screen').appendChild(dots);
-  show(0);
-  setTimeout(()=>{document.getElementById('hint').style.opacity=0;},4000);
+  if (!window.__RENDER) show(0);
 });
 """
 
@@ -389,7 +405,8 @@ def _img_uri(name: str) -> str:
         return ""
     with open(path, "rb") as f:
         b64 = base64.b64encode(f.read()).decode("ascii")
-    return "data:image/jpeg;base64," + b64
+    mime = "image/png" if path.lower().endswith(".png") else "image/jpeg"
+    return f"data:{mime};base64," + b64
 
 
 def render_html(content: dict, slides: list, total_ms: int) -> str:
@@ -402,7 +419,7 @@ def render_html(content: dict, slides: list, total_ms: int) -> str:
         out_slides.append(d)
     data = {
         "account": content.get("account", "我的频道"),
-        "tag": content.get("tag", "自动放映"),
+        "tag": content.get("tag", "热点速览"),
         "slides": out_slides,
     }
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
@@ -423,12 +440,11 @@ def render_html(content: dict, slides: list, total_ms: int) -> str:
 <div class="stage"><div class="screen">
   <div class="photo" id="photo"></div>
   <div class="glow g1"></div><div class="glow g2"></div>
-  <div class="hd"><div class="logo"></div><div class="name">我的频道</div><div class="tag">自动放映</div></div>
+  <div class="hd"><div class="logo"></div><div class="name">我的频道</div><div class="tag">热点速览</div></div>
   <div class="vfx" id="vfx"></div>
   <div id="slides"></div>
   <div class="caption" id="caption"></div>
   <div class="ft"><div class="bar"><i id="bar"></i></div><div class="meta"><span id="cnt">01 / 0{len(slides)}</span><span>{content.get('account','我的频道')} · 每天一页</span></div></div>
-  <div class="hint" id="hint">空格 暂停/继续 · R 重播 · F11 全屏录制</div>
 </div></div>
 <script>{visual_js}</script>
 <script>{style_visuals}</script>

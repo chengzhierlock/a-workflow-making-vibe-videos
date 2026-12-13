@@ -1,275 +1,75 @@
-# 口播视频工作流
+# 竖屏知识视频工作流
 
-文章 → 口播稿 → 逐句配音 → 动态 HTML（逐句字幕）→ 抓帧 → 人声+音乐混流 → 成品 MP4。
-一条命令出片，画面和字幕跟着语音时长精确同步。
+面向中文科技讲解的本地制作工具。用 JSON 写稿，先审来源和手机布局，再按镜头合成视频。发布由创作者手动完成。默认生成内部样片，不会自动上传。
 
-## 仓库结构
+## 从样片开始
 
-```text
-a-workflow-making-vibe-videos/
-├── README.md              # 本说明：用法 / 内容格式 / 视觉 / 扩展
-├── VISUAL_PROMPT.md       # 视觉选型提示词：改写稿件时按意象给每页挑动画
-├── requirements.txt       # Python 依赖 + 外部环境依赖说明
-├── .gitignore             # 排除运行产物（帧图/成品/日志/缓存）
-│
-├── ── 核心流水线（6 步）──────────────────────
-├── pipeline.py            # 主入口，串起全部 6 步
-├── lib_tts.py             # ① 逐句配音 + 精确测时
-├── lib_html.py            # ② 内容 + 时间轴 → 动态 HTML（逐句字幕 + 动画/风格注入）
-├── capture_seek.js        # ③ 帧级步进抓帧（默认）：__seek(t) 确定性还原 + 多浏览器并行（Node）
-├── capture.js             # ③ 实时播放抓帧（旧版，--capture realtime 时回退）
-├── compose_audio.py       # ⑤ 人声时间轴拼接 + 氛围垫乐 + 混流
-├── visuals.js             # 默认动画组件库（星球/粒子/矩阵雨/网络/涟漪/柱状图/雷达）
-│
-├── ── 可扩展资源 ─────────────────────────
-├── content/               # 内容脚本示例（每期一个 json，含大字版/手绘版）
-├── styles/                # 动画风格分支，一种风格一个文件夹
-│   └── sketch/            #   逐帧手绘：style.css + visuals.js + meta.json
-├── assets/                # 素材：图片背景 + 背景音乐（Mixkit 免费可商用）
-│
-└── （以下为本地运行产物，已 .gitignore，不入库）
-    ├── _work/<输出名>/    # 中间产物：分句音频/帧图/HTML/timeline/静音视频
-    └── output/            # 成品 MP4
+在本仓库根目录运行。需要 Python 3.11、Node.js 18+、FFmpeg 和 FFprobe。Node 端安装 Playwright。可用已安装的 Chrome 指定 `CHROME_BIN`，也可安装 Playwright Chromium。需要可显示中文的字体。在线配音会向 Edge TTS 发送需要合成的口播，首次配音需联网。
+
+```powershell
+python -m pip install -r requirements.txt
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+python pipeline.py examples/quick.json --lint
+python pipeline.py examples/quick.json --check
+python pipeline.py examples/quick.json --preview
+python pipeline.py examples/quick.json
+python pipeline.py examples/deep.json
 ```
 
-## 怎么用
+| 入口 | 用途 |
+|---|---|
+| `--lint` | 本地文案、数据、来源、素材检查，返回复核指纹，不配音 |
+| `--check` | 合成或复用配音，生成时间轴、首尾帧、两张封面和逐镜手机界面预览 |
+| `--preview` | 540×960、12 fps 快速预览 |
+| 默认 | 1080×1920、30 fps 内部样片和完整资料包 |
+| `--release` | 校验来源、授权说明、人工复核记录与发布字段后生成独立发布包 |
+| `--legacy` | 旧稿按原版式输出到 output/名称.mp4，沿用 [15 种皮肤](LEGACY.md)，同名会替换 |
+| `--workers 3` | 1 到 8 个并发页面。内存不足时从 1 开始 |
+| `--rebuild` | 强制重新渲染镜头。默认自动复用，仍接受 `--resume` |
 
-### 常规出片
-```bash
-python pipeline.py content/文章名.json "输出名"
-```
+默认从脚本文件名生成目录名，也可在 JSON 后传输出名。新版在 `output/名称_样片`、`名称_预览`、`名称_发布` 分开保存。每包提供成片、两张竖版封面、标题、简介、话题、置顶评论、口播稿、SRT、事实来源、质检报告和发布检查。重复导出同名同模式会更新其中的产物。建议用不同名称保存对照版。
 
-### 复用已有配音（改了画面、不想重新配音）
-```bash
-python pipeline.py content/文章名.json "输出名" --resume
-```
-> `--resume` 会读取工作目录里的 `timeline.json`，跳过最耗时的配音步骤。
+## 每天如何使用
 
-### 抓帧模式（默认帧级步进，快）
-默认用 `capture_seek.js`：页面注入确定性渲染模式（URL 带 `?render=1`），逐帧 `__seek(t)` 把
-页面还原到该时刻后直接截图，**不等真实时间流逝**，并用多浏览器并行。实测 2 分半的视频
-从实时抓帧约 150 秒降到约 90 秒，且不会因中断卡在半途。可调并行数：
-```bash
-python "...\pipeline.py" "...\文章名.json" "输出名" --workers 8
-```
-如需回退到旧的实时播放抓帧（兼容性兜底）：`--capture realtime`。
-> 帧级模式的确定性逻辑在 `lib_html.py` 的 `RENDER_JS` 常量；普通放映页面无 `render=1` 参数时
-> 这段是死代码，放映/预览行为零变化。canvas 装饰动画的相位允许差几帧，肉眼无感。
+面向对话式助手的执行说明见 [AGENTS.md](AGENTS.md)。可以直接问“今天做什么”，让助手搜集、核对并推荐五个可拍的主题。也可以使用以下命令逐步操作。Python 工具负责结构、计算与渲染，选题判断、事实核验、创意写作、素材许可审查和最后看片由编辑或联网助手执行。
 
-### 指定自己的音乐
-```bash
-python pipeline.py "...\文章名.json" "输出名" --music "music.mp3"
-```
+1. 初始化 `python desk.py init`。私有配置写入 `private/profile.json`，例如 `{"account":"我的频道","voice":"zh-CN-YunxiNeural","rate":"+15%"}`。稿件中的同名字段优先。本地稿、统计和复核记录放在 private，避免提交账户与运营数据。
+2. 可选用 `python desk.py feeds 订阅源HTTPS地址` 读取公开 RSS/Atom。原始线索写进 `private/线索.json`。补充一手来源、核对日期、目标受众、题目、开场和画面设计。参考 [候选示例](examples/topics.json)。`python desk.py rank examples/topics.json` 对照已有稿、已选题和历史作品去重，输出最多五条到 `private/候选.json`。示例为创作练习，不能当作实时热榜。
+3. `python desk.py brief 1` 将选题转成私有初稿，已存在的同名选题不会覆盖。编剧补全口播、分镜、资料来源和发布字段。可参考 [短版](examples/quick.json) 和 [深度版](examples/deep.json)。
+4. `python desk.py audit examples/quick.json` 生成审稿单。完成手机检查、试听、核对事实及授权后，由复核者执行 `python desk.py reviewed examples/quick.json 指纹 复核人 "核验过程和结论"`。这是一条人工复核记录，并不验证人员身份。只在实际通过后填写。文字、配音配置或引用的图片、视频、音乐变动后旧记录失效。指纹不覆盖外部网页更新和渲染器代码，重发前应重看。
+5. `python pipeline.py examples/quick.json --release`。人工检查首尾帧、专有名词发音、字幕、证据和平台遮挡。含 AI 配音、生成画面等内容时按[抖音内容标识使用规范](https://trust.douyin.com/article/7151778480801102)主动声明。示意动画与实测素材需清楚区分。
+6. 每条作品发布后在 24 和 72 小时记录同口径指标。按 `private/抖音数据.csv` 表头填写或映射导出的数据，UTF-8 编码，窗口填 24 或 72，时长用秒，百分比填 35% 或 0.35，不可用指标留空。执行 `python desk.py import private/抖音数据.csv`，同一作品 ID 同窗口重复导入会更新记录。用 `python desk.py stats` 查看分组中位数和评论线索。没有真实数据时不虚构结果，也不会自行登录或定时抓取后台。
 
-> 注意：PowerShell 里直接运行即可，**不要**在命令后加 `2>&1 | Select-Object` 之类的管道——
-> 管道处理中文 stderr 会误报 NativeCommandError。
+### 编辑取舍
 
-## 内容脚本格式（content.json）
+| 栏目 | 试验占比 | 建议时长 | 需要回答的问题 |
+|---|---:|---:|---|
+| AI新鲜事 | 50% | 40–70 秒 | 能解决谁的什么问题 |
+| AI到底怎么做到的 | 30% | 60–120 秒 | 哪个原理可以演示 |
+| 科技背后的生意 | 20% | 90–180 秒 | 成本或收益由谁承担 |
 
-```json
-{
-  "account": "我的频道",
-  "title": "本期标题",
-  "tag": "热点速览",
-  "voice": "zh-CN-YunxiNeural",
-  "rate": "+8%",
-  "volume": "+0%",
-  "gap": 0.32,          // 页间停顿（秒）
-  "lead": 0.30,         // 翻页到人声开始的缓冲（秒）
-  "inner_gap": 0.10,    // 句间停顿（秒）
-  "music_volume": 0.16, // 背景音乐音量（无人声时可调到 0.3）
-  "music": null,        // 填音频路径则用指定音乐，null 用程序化垫乐
-  "slides": [
-    {
-      "type": "cover",           // cover / content / timeline / stat / end
-      "eyebrow": "小标题",
-      "title": "主标题，用 <>高亮</> 渐变色",
-      "sub": "副标题，<br> 换行",
-      "narration": "这一页要念的话。支持整段字符串（按标点自动分句），也支持数组手动分句。"
-    },
-    {
-      "type": "content",
-      "eyebrow": "01 / 小标题",
-      "title": "标题",
-      "items": [ {"h": "要点标题", "p": "要点说明"} ],
-      "narration": ["第一句。", "第二句。"]
-    },
-    {
-      "type": "timeline",
-      "eyebrow": "时间线",
-      "title": "标题",
-      "items": [ {"d": "11.12", "t": "发生了什么"} ],
-      "narration": "……"
-    },
-    {
-      "type": "stat",
-      "eyebrow": "数字",
-      "title": "标题",
-      "items": [ {"n": "2万亿", "l": "说明"} ],
-      "narration": "……"
-    }
-  ]
-}
-```
+候选评分顺序为时效、用户价值、可视化、证据、差异度，各 0 到 5，权重 4、5、4、5、2。每栏至少有三条含完播率和涨粉数据的 72 小时样本才会参与调整。以栏目内“涨粉率 × 100 + 完播率”中位数和跨栏中位数的差值乘 5，最多加减 4 分。它只是本地编辑试验，不代表平台排序机制。
 
-### 关键规则
-- **narration 是配音稿，也是字幕源**：一句话一个句子节点，字幕和语音严格对齐。
-- **标题里的 `<>文字</>`** 会渲染成蓝紫渐变高亮。
-- **每页时长 = 该页所有句子语音时长 + 句间停顿 + 页尾 gap**，全自动算，不用手填。
-- 程序化分句按 `。！？；` 切；想精确控制断句就把 narration 写成数组。
+## 稿件和画面
 
-## 视觉动画（画面跟稿子的意象走）
+新版每个 `shots` 条目使用 `title`、`narration`、`kind`，可补充 `label`、`note`、`values`、`sources`。口播建议用单句数组，每句排成一镜。旧 `slides` 自动按句拆分，原皮肤需显式选择旧版。中英型号、小数和单位优先保持完整，句内时间按文本长度估计。用竖线 `|` 指定字幕切点，逐镜 `speak` 或全局 `pronounce` 校正读音，不改变显示文字。短于四字的相邻碎句可能合并。
 
-每页可选配一个 Canvas 动画，**在文字下层播放，不遮挡内容**。用法是在 page 里加
-`visual` 字段：
+| kind | 配置 |
+|---|---|
+| photo | image 填 assets 内相对路径，focus 为百分比坐标，如 [50,35] |
+| video | video 填浏览器可解码的本地实录路径，offset 为起始秒数，实录静音，长度应覆盖镜头 |
+| bars | values 为一至五条 {"label":"名称","value":12}，口径和单位写在标题 |
+| count | values 为整数、单位、解释三项 |
+| type / layers / code | 大字对比最多三项，分层解说最多四项，代码最多三行 |
+| flower / speed | 花瓣填色和转速示意，参数见样稿 |
+| wave / window / waves | 示意波形、重叠窗口和叠加，非录音实测 |
 
-```json
-"visual": { "name": "planet", "opts": { "size": 0.34, "speed": 0.004 } }
-```
+`sources` 使用唯一 id、title、type、claim、url、date（核对日期 YYYY-MM-DD）。分镜引用来源 id 数组。示意、自测和观点可省略网址，仍需交代证据和范围。需要校验算术时在镜头加入 `"calculations":[{"quantity":45,"unit":0.3,"total":13.5}]`。规则只覆盖常见错误，不能替代逐项事实核对。
 
-- **不写 `visual`** = 该页纯版式（密集文字页建议留空）
-- **7 个内置组件**：`planet` 自转星球、`particles` 星尘、`matrix` 数字雨、
-  `network` 节点网络、`ripple` 扩散涟漪、`bars` 增长柱图、`radar` 扫描雷达
-- **怎么挑**：改写稿件时读 `VISUAL_PROMPT.md`——里面有"意象 → 组件"映射表
-  （讲到星球配 planet、讲到数据配 bars…）和参数说明，照着给每页填即可
-- **加新动画**：在 `visuals.js` 里加一个函数并在 `VISUALS` 注册，全部脚本自动可用，
-  不用改 `lib_html.py` / `pipeline.py`（详见 VISUAL_PROMPT.md 第五节）
+## 运行与维护
 
-### 真实图片背景 + 每页主题配色（2026-11-20 新增，解决"配色太统一"）
-每页可再加两个字段，画面从"全片一个蓝紫色"变成"每页不同色 + 真实照片"：
-
-```json
-"image": "alone_window.jpg",   ← assets 目录下的图片文件名
-"theme": "ice"                 ← 主题色名，见下表
-```
-- **图片**：放一张图到 `assets\`，填文件名；渲染时自动转 base64 内嵌（自包含、不依赖路径），
-  作为背景铺满并叠加暗色遮罩保证文字可读。不填则纯色背景。
-- **图片来源**：Unsplash 免费可商用（`images.unsplash.com/photo-xxx?w=720&h=1280&fit=crop&q=80`）。
-  下载要加 `curl --noproxy '*'`（系统代理会 502，直连正常）。
-- **主题色 7 选**：`ice` 冰蓝 / `sunset` 暖橙 / `violet` 紫 / `amber` 琥珀金 /
-  `vine` 青绿 / `rose` 玫红 / `steel` 钢蓝。**相邻页用不同色**，视觉才有节奏。
-- 主题色会驱动：主色/辅色、背景渐变、标题高亮、卡片描边、字幕强调、进度条，全片统一切换。
-
-已端到端验证：
-- `output\视觉组件样片.mp4`（纯动画：星球→网络→涟漪→星尘）
-- `output\微信社交_口播版.mp4`（图片+配色：冰蓝→紫→琥珀→钢蓝→玫红→青绿→暖橙→冰蓝，8页8色）
-
-## 动画风格分支（一视频一风格，可扩展）
-
-在默认科技风之上，用 **风格皮肤** 派生不同美术风格，核心代码（pipeline/lib_html）不用改。
-启用方式：content.json **顶层加 `"style": "<风格id>"`**；不填 = 默认科技风（老视频全部兼容）。
-
-```
-styles\
-  sketch\            ← 逐帧手绘（已实现）
-  iso\               ← 等轴2.5D（已实现）
-  flat\              ← 扁平矢量（已实现）
-  line\              ← 线条动画（已实现）
-  cyber\             ← 赛博朋克HUD（已实现）
-  huazi\             ← 综艺花字（已实现）
-  render3d\          ← 3D渲染（已实现）
-  morph\             ← 形变动画（已实现）
-  collage\           ← 拼贴剪纸（已实现）
-  glass\             ← 弥散渐变玻璃拟态（已实现）
-  bauhaus\           ← 包豪斯（已实现）
-  synthwave\         ← 复古Synthwave（已实现）
-  pixel\             ← 像素风（已实现）
-  sticker\           ← 贴纸风科普（已实现）
-  liquid\            ← 液态流动（已实现）
-    style.css        ← 覆盖默认 CSS：纸张/等轴/扁平/线条/赛博/综艺/3D/形变/拼贴/玻璃/包豪斯/synthwave/像素/贴纸/液态皮肤、字体、卡片、字幕
-    visuals.js       ← 风格专属 Canvas 组件，追加注册到 VISUALS
-    meta.json        ← 风格说明、可用动画、配色建议
-```
-
-**加一个新风格的步骤**（待做风格都照此办理）：
-1. 在 `styles\` 下建 `<风格id>\` 文件夹，放 `style.css`（用 `!important` 覆盖默认类）、
-   `visuals.js`（可选，注册新组件到 `global.VISUALS`）、`meta.json`（说明）。
-2. content.json 顶层 `"style": "<风格id>"`，页面 `visual.name` 用该风格组件。
-3. 渲染器 `lib_html.py` 的 `_load_style()` 会自动加载并注入，无需改代码。
-
-**已实现风格**：
-- `sketch` 逐帧手绘：米黄纸感 + 楷体手写 + 铅笔线稿逐笔勾勒。组件：
-  `sketchDoodle`（简笔图标浮现）、`sketchArrows`（手绘箭头）、
-  `sketchChart`（手绘柱图）、`sketchBulb`（手绘灯泡）。样片：`output\手绘样片.mp4`。
-- `iso` 等轴2.5D：菱形网格地面 + 三面立方体（顶/左/右）+ 落地阴影 + 立体厚度大字。组件：
-  `isoGrid`（流动网格）、`isoBlocks`（方块群升起）、`isoChart`（等轴柱图）、
-  `isoFlow`（节点+流动光点）、`isoTower`（数据塔堆叠）。样片：`output\等轴2.5D样片.mp4`。
-- `flat` 扁平矢量：浅底 + 纯色块 + 深墨粗描边 + 硬边偏移阴影 + 撞色，杂志插画感。组件：
-  `flatShapes`（漂浮几何）、`flatBars`（撞色圆角柱图）、`flatNodes`（节点+粗连线）、
-  `flatBlob`（有机波浪色块）、`flatIcons`（几何图标阵列弹出）。样片：`output\扁平矢量样片.mp4`。
-- `line` 线条动画：深色底 + 发光描边 + 描边生长 + 空心描边字，强调「线被画出来」的过程感。组件：
-  `lineDraw`（一笔画出几何形）、`lineFlow`（曲线+流动光点）、`lineGraph`（折线逐段生长）、
-  `lineMorph`（形状形变）、`lineWave`（正弦波流动）。样片：`output\线条动画样片.mp4`。
-- `cyber` 赛博朋克HUD：深色底 + 霓虹青品红 + 扫描线 + 故障抖动 + 切角面板。组件：
-  `hudGrid`（透视网格）、`hudRadar`（雷达扫描）、`hudBars`（数据条）、
-  `hudTarget`（锁定准星）、`hudWave`（示波器+字符雨）。样片：`output\赛博朋克HUD样片.mp4`。
-- `huazi` 综艺花字：亮色暖底 + 彩色粗描边立体字 + 倾斜弹出 + 爆炸高亮，字幕即主角。组件：
-  `huaziBurst`（爆炸放射线）、`huaziStars`（闪烁星星）、`huaziArrows`（手绘箭头）、
-  `huaziSpeech`（对话气泡）、`huaziConfetti`（彩带纸屑）。样片：`output\综艺花字样片.mp4`。
-- `render3d` 3D渲染：深空底 + 光照明暗 + 球面高光 + 金属渐变字 + 透视景深 + 玻璃卡片，
-  与等轴2.5D的纯色硬边三面区分开。组件：
-  `renderSphere`（光照球体）、`renderCube`（透视旋转立方体）、`renderTorus`（3D环面点云）、
-  `renderFloor`（透视网格地面）、`renderParticles`（3D粒子场）。样片：`output\3D渲染样片.mp4`。
-- `morph` 形变动画：深渐变底 + 无缝形状插值 + 有机流体 + 液态色带 + 柔和呼吸，
-  强调「一个形状平滑变成另一个」的过程感。组件：
-  `morphShape`（多形状无缝形变）、`morphBlob`（有机流体呼吸）、`morphRing`（环形波浪）、
-  `morphWave`（液态色带）、`morphGrid`（网格波纹扭曲）。样片：`output\形变动画样片.mp4`。
-- `collage` 拼贴剪纸：牛皮纸暖底 + 撞色不规则剪裁纸片 + 偏移硬阴影 + 手撕毛边 + 胶带图钉，
-  白纸片字幕（深墨字压白底，亮色组件铺上来也清晰），与综艺花字的立体砸屏字区分。组件：
-  `collagePaper`（撞色纸片堆叠）、`collageTape`（半透明胶带）、`collageTorn`（手撕毛边色带）、
-  `collageStickers`（白模切贴纸弹出）、`collagePins`（图钉+麻绳连线）。样片：`output\拼贴剪纸样片.mp4`。
-- `glass` 弥散渐变玻璃拟态：深色底 + 紫粉蓝青弥散光斑流动 + 毛玻璃面板 + 细白边柔光 + 玻璃球/圆环，
-  白玻璃片字幕（不透明白底+深墨字，亮光斑铺上来也清晰）。组件：
-  `glassBlob`（弥散光斑漂移）、`glassCard`（毛玻璃卡片）、`glassOrb`（玻璃球高光弧）、
-  `glassRing`（玻璃圆环流光）、`glassMesh`（玻璃珠网格）。样片：`output\弥散玻璃拟态样片.mp4`。
-- `bauhaus` 包豪斯：米白网格纸底 + 红黄蓝三原色 + 直角黑粗边 + 几何构成（圆/方/三角/同心圆眼睛图案），
-  白底深墨字配原色错落块，功能主义秩序感，与扁平矢量的圆角插画区分。组件：
-  `bauhausGrid`（网格色块底纹）、`bauhausShapes`（三原色基本形）、`bauhausBars`（原色柱图）、
-  `bauhausCircle`（同心圆眼睛图案）、`bauhausType`（无衬线大字排版）。样片：`output\包豪斯样片.mp4`。
-- `synthwave` 复古Synthwave：紫粉渐变夜空 + 横纹切割落日 + 透视网格地面 + 棕榈剪影 + CRT 扫描线 +
-  霓虹辉光字，强调 80 年代夜晚公路 / 赛博浪漫氛围，与赛博朋克HUD的仪表雷达感区分。组件：
-  `synthSun`（横纹落日）、`synthGrid`（透视网格地面）、`synthPalms`（棕榈剪影）、
-  `synthMountains`（霓虹线框山脉）、`synthStars`（星空+光射线+流星）。样片：`output\复古synthwave样片.mp4`。
-- `pixel` 像素风：有限调色板 + 方块像素 + 点阵精灵 + 硬边无抗锯齿 + CRT扫描线 + 台阶阴影字，
-  红白机/街机复古感，与 synthwave 渐变霓虹、赛博HUD 仪表界面区分。组件：
-  `pixelGrid`（像素棋盘格底纹）、`pixelSprite`（点阵精灵弹出）、`pixelBars`（8-bit血条）、
-  `pixelRain`（掉落方块）、`pixelScene`（像素平台关卡）。样片：`output\像素风样片.mp4`。
-- `sticker` 贴纸风科普：奶油手账纸底 + 白模切边贴纸 + 马卡龙配色 + 科普引线标注 + 塑料高光，
-  与拼贴剪纸的牛皮纸毛边、扁平矢量的撞色插画区分。组件：
-  `stickerBlob`（贴纸群弹出）、`stickerLabels`（引线标注）、`stickerOrbit`（太阳系/细胞模型）、
-  `stickerBars`（马卡龙柱图）、`stickerSteps`（编号步骤贴）。样片：`output\贴纸风科普样片.mp4`。
-- `liquid` 液态流动：液滴融合metaball + 墨滴入水晕开 + 黏稠拉丝倾倒 + 虹彩油膜 + 涟漪扩散，
-  强调真实液体物理质感，与 morph 的形状插值区分。组件：
-  `liquidMetaball`（液滴融合）、`liquidInk`（墨滴晕开）、`liquidPour`（黏稠倾倒）、
-  `liquidIridescent`（虹彩油膜）、`liquidRipple`（水滴涟漪）。样片：`output\液态流动样片.mp4`。
-
-**待做风格清单**（按用户规划）：无（15种规划风格全部完成）。
-
-## 配音音色（edge-tts 微软在线神经语音）
-
-| 音色 | voice 值 | 特点 |
-|------|---------|------|
-| 云希 | `zh-CN-YunxiNeural` | 年轻有活力，自媒体解说，当前默认 |
-| 云扬 | `zh-CN-YunyangNeural` | 沉稳新闻播报风 |
-| 晓晓 | `zh-CN-XiaoxiaoNeural` | 温暖亲和，泛内容 |
-| 晓伊 | `zh-CN-XiaoyiNeural` | 娇俏年轻 |
-| 云健 | `zh-CN-YunjianNeural` | 浑厚男声 |
-
-语速用 `rate` 调，如 `"+8%"` 加快、`"-5%"` 放慢。
-
-## 音乐三种方案
-
-1. **程序化垫乐（默认，零依赖）**：numpy 合成的 Am-F-C-G 柔和和弦循环，全自动、无版权问题。
-2. **自己的音乐**：`--music` 传 mp3/wav，适合已有心仪 BGM。
-3. **AI 生成音乐**：先生成好音频文件，再走 `--music` 接入（需自己提供 API Key）。
-
-## 环境依赖与注意事项
-
-- **Python 3.10+**：安装 `requirements.txt`（edge-tts 7.3.1）。
-- **ffmpeg / ffprobe**：需在 `PATH` 中；或设环境变量 `FFMPEG_BIN` / `FFPROBE_BIN` 指定可执行文件。
-  脚本会自动按顺序探测：环境变量 → PATH → WinGet 安装目录 → Program Files。
-- **Node.js + playwright-core**：用系统已安装的 Chrome 抓帧，走 CDP（不依赖 playwright 自带 ffmpeg）。
-- **工作目录**：默认脚本上一级为工作根，中间产物落在 `_work/`、成品在 `output/`。
-  可用环境变量 `WORK_ROOT` 改工作根、`WORK_TMP` 改临时目录、`NODE_MODULES` 改依赖路径。
-- **电源/存储**：一期视频约 3000 张中间帧图，请预留磁盘空间；批量清理时注意系统删除保护。
-- **抓帧每帧必须 ACK**：`capture.js` 里 `Page.screencastFrameAck` 不能节流，否则帧流会断。
+- `_work/v2-名称/` 保存时间轴、带抖音界面模拟的 phone-N.jpg、首尾帧和编码中间件。界面为近似遮挡示意，最终以手机端为准。预览和成片共用 Canvas 时钟。声轨采用人声触发的背景音乐压低和两遍响度处理，工程目标约 −16 LUFS。
+- `music` 相对仓库根目录，或在非发布模式使用 `--music`。没有配乐时按每期稿件生成伴奏。支持 `FFMPEG_BIN`、`FFPROBE_BIN`、`CHROME_BIN` 和 `NODE_MODULES`。更换系统字体或浏览器后使用 `--rebuild` 或更换 `RENDER_REV`。
+- `python desk.py assets` 生成私有素材索引。`python desk.py cache --days 30` 只统计过期项，附加 `--prune` 才清理新版散列命名的镜头和语音缓存。请在没有生产任务运行时使用。不清理旧项目帧目录或成片。
+- `python -m unittest discover -s tests -v` 运行单测。PowerShell 设置 `$env:STUDIO_E2E='1'` 后再运行可增加实录、图片、图表、封装、增量复用和旧版实测。集成测试由 FFmpeg 生成测试音，不调用在线配音。

@@ -1,0 +1,87 @@
+[
+  {
+    "title": "只改花瓣颜色要重画吗？",
+    "question": "只改花瓣颜色要重画吗？",
+    "hook": "局部修改",
+    "visual": "颜色数值与图形同时变化",
+    "series": "AI新鲜事",
+    "scores": [
+      3,
+      5,
+      5,
+      5,
+      4
+    ],
+    "source": "通义团队公开样例（练习题）",
+    "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+    "audience": "需要修改动画的创作者"
+  },
+  {
+    "title": "一张图为什么也能有声音？",
+    "question": "一张图为什么也能有声音？",
+    "hook": "声音演示",
+    "visual": "一张图拆出图像、动作、字幕和声音",
+    "series": "AI到底怎么做到的",
+    "scores": [
+      3,
+      5,
+      5,
+      5,
+      5
+    ],
+    "source": "通义团队公开样例（练习题）",
+    "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+    "audience": "需要修改动画的创作者"
+  },
+  {
+    "title": "代码行数越少就越省空间吗？",
+    "question": "代码行数越少就越省空间吗？",
+    "hook": "算账",
+    "visual": "比较行数与实际字节数",
+    "series": "科技背后的生意",
+    "scores": [
+      2,
+      4,
+      4,
+      3,
+      4
+    ],
+    "source": "通义团队公开样例（练习题）",
+    "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+    "audience": "需要修改动画的创作者"
+  },
+  {
+    "title": "为什么声音要切成重叠的小段？",
+    "question": "为什么声音要切成重叠的小段？",
+    "hook": "原理拆解",
+    "visual": "窗口相邻区域逐渐叠加",
+    "series": "AI到底怎么做到的",
+    "scores": [
+      2,
+      4,
+      5,
+      4,
+      5
+    ],
+    "source": "通义团队公开样例（练习题）",
+    "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+    "audience": "需要修改动画的创作者"
+  },
+  {
+    "title": "拿到动画源文件能改什么？",
+    "question": "拿到动画源文件能改什么？",
+    "hook": "交付问题",
+    "visual": "同一片花瓣改变颜色和转速",
+    "series": "AI新鲜事",
+    "scores": [
+      3,
+      5,
+      4,
+      4,
+      4
+    ],
+    "source": "通义团队公开样例（练习题）",
+    "url": "https://github.com/QwenLM/Qwen-SVG/blob/main/README.zh-CN.md",
+    "audience": "需要修改动画的创作者"
+  }
+]

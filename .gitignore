@@ -40,3 +40,13 @@ npm-debug.log*
 # ===== 本地凭证 / 私有配置（如后续加入） =====
 .env
 *.local
+
+
+# 账号配置、选题清单、复盘表、本地素材
+private/
+*.local.json
+_tmp/
+_*_tmp.wav
+_render_test.html
+_vp_total.txt
+_write_test.txt

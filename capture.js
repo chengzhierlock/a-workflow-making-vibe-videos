@@ -38,7 +38,7 @@ try { fs.writeFileSync(LOG, ''); } catch (e) {}
 
   plog('STEP 1 dirs cleaned, launching browser...');
   const browser = await chromium.launch({
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    executablePath: process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     headless: true,
     args: ['--no-sandbox']
   });
@@ -66,7 +66,7 @@ try { fs.writeFileSync(LOG, ''); } catch (e) {}
   });
 
   plog('STEP 2 browser ready, goto page...');
-  await page.goto('file:///' + htmlPath.replace(/\\/g, '/'), { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto(require('node:url').pathToFileURL(htmlPath).href, { waitUntil: 'domcontentloaded', timeout: 30000 });
   plog('STEP 3 page loaded, screencast start, capturing ' + (totalMs / 1000) + 's ...');
   await session.send('Page.startScreencast', {
     format: 'jpeg', quality: 92, everyNthFrame: 1

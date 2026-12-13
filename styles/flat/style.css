@@ -14,6 +14,12 @@ html,body{
   background-image:radial-gradient(circle at 22% 18%, #fff8e8 0%, transparent 42%),
                    radial-gradient(circle at 80% 78%, #e8f3ff 0%, transparent 46%) !important;
 }
+/* 图片遮罩改为浅色：扁平风是深墨字，必须配浅底，不能沿用默认的暗色遮罩 */
+.photo::after{
+  background:linear-gradient(180deg,rgba(255,253,248,.86) 0%,rgba(255,253,248,.82) 42%,rgba(255,253,248,.9) 100%) !important;
+}
+.photo.on{opacity:.55 !important}
+
 /* 浅底波点网格，替代暗色方格 */
 .screen{
   background:#fffdf8 !important;
@@ -110,7 +116,11 @@ html,body{
 .kin{
   font-size:104px !important;
   color:#1d2433 !important;
-  text-shadow:3px 3px 0 rgba(29,36,51,.12) !important;
+  /* 白色描边兜底：深墨字压在浅化后的配图上也能读清 */
+  text-shadow:
+    -2px -2px 0 #fffdf8, 2px -2px 0 #fffdf8,
+    -2px 2px 0 #fffdf8, 2px 2px 0 #fffdf8,
+    4px 5px 0 rgba(29,36,51,.14) !important;
   letter-spacing:2px !important;
   font-weight:900 !important;
 }
